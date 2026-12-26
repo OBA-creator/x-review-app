@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06222e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ネタ帳">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>ちりつもNEXT 投稿ネタ帳</title>
+<meta name="claude:search" content="A phone app for reviewing AI-written X post drafts for a geography YouTube channel. You pick one of three candidates, edit it with a live character meter, open X with the text filled in or copy it, then mark it posted. Ice-blue ground, ink header and a hot pink accent, with tabs for waiting drafts and posted items.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f2f7);--sub:light-dark(#4b6874,#93b3bf);--card:light-dark(#fff,#0c3243);--line:light-dark(#c3dde6,#1d4a5c);--acc:#ff2e7e;--ok:light-dark(#0b7a4b,#4fd69a);--warn:light-dark(#a24a00,#ffb070);--top:#06222e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,textarea,input{font:inherit;color:inherit}
+button,a.btn{cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--top);color:#e3f2f7;padding-top:env(safe-area-inset-top);position:sticky;top:0;z-index:5}
+.top h1{font-size:26px;line-height:1.1;margin:0;padding-top:16px}
+.top h1 small{display:block;font-size:13px;font-weight:600;color:#ff8fb8;letter-spacing:.02em;margin-bottom:2px}
+.hrow{display:flex;align-items:center;gap:4px;margin:2px 0 8px}.next{flex:1;margin:0;font-size:14px;color:#9cc2cf}.top .ib{width:44px;padding:0;color:#e3f2f7}.top .ib svg{width:22px;height:22px}.demo{color:#ff8fb8;font-weight:700}
+.tabs{display:flex;gap:4px}
+.tabs button{flex:1;border-radius:12px 12px 0 0;color:#9cc2cf;font-weight:600;font-size:15px;padding:0 6px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs .n{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;line-height:20px}
+.tabs .n:empty{display:none}
+</style>
+<header class="top">
+  <div class="wrap">
+    <h1><small>ちりつもNEXT</small>投稿ネタ帳</h1>
+    <div class="hrow"><p class="next" id="next">AIの案は月・水・金の朝7時ごろ届きます</p><button class="ib" id="reload" aria-label="更新"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button class="ib" id="gear" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button></div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="pending" aria-selected="true">確認待ち<span class="n" id="n-pending"></span></button>
+      <button role="tab" data-tab="posted" aria-selected="false">投稿済み</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+main{padding:16px 0 calc(120px + env(safe-area-inset-bottom))}
+.banner{display:flex;align-items:center;gap:10px;background:var(--card);border-left:4px solid var(--acc);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:15px}
+.banner.err{border-left-color:#b3123f}
+.spin{width:18px;height:18px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-bottom:16px;box-shadow:0 1px 0 var(--line)}
+.card.video{border-top:5px solid var(--acc)}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--sub);margin-bottom:10px}
+.tag{font-weight:700;color:var(--ink)}
+.cw{margin-bottom:12px}
+.cand{display:block;width:100%;text-align:left;padding:12px 14px 12px 46px;margin-bottom:4px;border:2px solid var(--line);border-radius:14px;position:relative;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;min-height:44px}
+.cand::before{content:attr(data-n);position:absolute;left:12px;top:12px;width:24px;height:24px;border-radius:50%;background:var(--bg);font-size:13px;font-weight:700;display:grid;place-items:center}
+.cand[aria-pressed=true]{border-color:var(--ink)}
+.cand[aria-pressed=true]::before{background:var(--acc);color:#fff;content:"✓"}
+.kind{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:1px 10px;margin:0 0 6px}
+.k-news{background:#ffe0ec;color:#8a0f3d}.k-hiraku{background:#d6f0e3;color:#0b5a37}.k-video{background:var(--top);color:#fff}.k-manual{background:var(--bg)}
+.src{display:inline-block;font-size:13px;color:var(--sub);padding:4px 2px;overflow-wrap:anywhere}
+.srcs{font-size:13px;color:var(--sub);margin:0 0 10px}.srcs summary{cursor:pointer;min-height:40px;display:flex;align-items:center}.srcs a{display:block;color:var(--ink);padding:6px 0;overflow-wrap:anywhere}.field small{display:block;color:var(--sub);font-size:13px;margin-top:4px}
+.vid{margin-bottom:12px}.vid b{display:block;font-size:17px;line-height:1.45;margin-bottom:2px}
+.ed label{font-size:13px;color:var(--sub);display:block;margin-bottom:4px}
+textarea{width:100%;min-height:150px;font-size:16px;line-height:1.65;padding:12px;border:2px solid var(--ink);border-radius:14px;background:var(--bg);resize:vertical}
+.meter{display:flex;align-items:center;gap:10px;margin:8px 0 4px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.meter i{flex:1;height:6px;border-radius:9px;background:var(--line);overflow:hidden}
+.meter i b{display:block;height:100%;background:var(--ok)}
+.meter.over{color:var(--acc);font-weight:700}.meter.over i b{background:var(--acc)}
+.note{font-size:13px;color:var(--warn);margin:4px 0}
+.hint{font-size:13px;color:var(--sub);margin:8px 0 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts>*{flex:1 1 130px}
+.pri{background:var(--acc)!important;color:#fff!important;font-weight:700}
+.sec{background:var(--bg)!important;font-weight:600}
+.done{background:var(--top)!important;color:#fff!important;font-weight:700}
+.lnk{color:var(--sub);font-size:14px;text-decoration:underline;padding:0 4px;min-height:40px}
+.foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin-top:6px}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;margin:0 0 6px}
+.empty{text-align:center;color:var(--sub);padding:48px 16px}
+.empty strong{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+.set h2{font-size:20px;margin:0 0 6px}
+.set p{color:var(--sub);font-size:14px;margin:0 0 10px}
+.set textarea{min-height:420px;font-size:15px}
+.steps{margin:0;padding-left:20px;font-size:14px;color:var(--sub)}
+</style>
+<main><div class="wrap" id="list"></div></main>
+
+<style>
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+.dock .wrap{display:flex;gap:10px}
+.dock button{flex:1;min-height:52px;border-radius:16px;font-weight:700;box-shadow:0 4px 14px rgb(6 34 46 / .18)}
+.dock .ai{background:var(--top);color:#fff}
+.dock .me{background:var(--card)}
+.sheet{position:fixed;inset:0;z-index:20;background:rgb(3 18 25 / .55);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.panel{background:var(--card);width:100%;max-width:640px;max-height:92dvh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.panel h2{font-size:22px;line-height:1.2;margin:0 0 8px}
+.panel h3{font-size:16px;margin:16px 0 4px}
+.panel p{margin:0 0 10px;color:var(--sub);font-size:14px}
+.field{display:block;margin-bottom:10px}
+.field span{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.field input{width:100%;font-size:16px;min-height:48px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
+.field textarea{min-height:90px;border-color:var(--line)}
+.opt{display:block;width:100%;text-align:left;background:var(--bg);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.opt b{display:block}.opt span{font-size:13px;color:var(--sub)}
+.toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;background:var(--top);color:#fff;border-radius:14px;padding:12px 16px;font-size:15px;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgb(0 0 0 / .25)}
+.toast.err{background:#b3123f}
+.toast[hidden]{display:none}
+</style>
+<nav class="dock"><div class="wrap">
+  <button class="ai" id="gen">＋ AIに新しい案</button>
+  <button class="me" id="write">自分で書く</button>
+</div></nav>
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+{
+const WD = '日月火水木金土';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => /^https:\/\//.test(u || '') ? u : '';
+const LINK_RE = /https?:\/\/\S+/g;
+// Xの文字数（日本語・絵文字=2、英数字=1、URL=23、上限280）
+const xlen = t => { t = (t || '').normalize('NFC'); let n = 23 * (t.match(LINK_RE) || []).length; for (const ch of t.replace(LINK_RE, '')) { const c = ch.codePointAt(0); n += (c <= 4351 || (c >= 8192 && c <= 8205) || (c >= 8208 && c <= 8223) || (c >= 8242 && c <= 8247)) ? 1 : 2 } return n };
+const xIntent = t => 'https://x.com/intent/post?text=' + encodeURIComponent(t || '');
+const b64e = s => { const b = new TextEncoder().encode(s); let r = ''; for (let i = 0; i < b.length; i += 0x8000) r += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(r) };
+const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+const jst = d => { const t = new Date(d.getTime() + 9 * 3600e3); return { y: t.getUTCFullYear(), mo: t.getUTCMonth() + 1, d: t.getUTCDate(), h: t.getUTCHours(), mi: t.getUTCMinutes(), s: t.getUTCSeconds(), wd: t.getUTCDay() } };
+const pad = n => String(n).padStart(2, '0');
+const isoJst = (d = new Date()) => { const j = jst(d); return `${j.y}-${pad(j.mo)}-${pad(j.d)}T${pad(j.h)}:${pad(j.mi)}:${pad(j.s)}+09:00` };
+const idJst = (d = new Date()) => { const j = jst(d); return `${j.y}${pad(j.mo)}${pad(j.d)}-${pad(j.h)}${pad(j.mi)}${pad(j.s)}` };
+const fmt = iso => { if (!iso) return ''; const j = jst(new Date(iso)); return `${j.mo}/${j.d}(${WD[j.wd]}) ${j.h}:${pad(j.mi)}` };
+const KIND = { news: 'ニュース解説', hiraku: '地理を紐解く', video: '動画の宣伝', short: 'ショートの宣伝', manual: '自分で作成' };
+
+// ===== 設定（このスマホの中だけに保存） =====
+const KEY = 'x-review-config-v1';
+const loadCfg = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null } catch { return null } };
+const saveCfg = c => { try { localStorage.setItem(KEY, JSON.stringify(c)) } catch {} };
+
+// ===== GitHub API =====
+function gh(c) {
+  const base = `https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}`;
+  const br = c.branch || 'main';
+  async function req(path, { method = 'GET', body } = {}) {
+    let res;
+    try {
+      res = await fetch(base + path, { method, cache: 'no-store', headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    } catch { const e = new Error('通信できませんでした。電波を確認してください。'); e.status = 0; throw e }
+    if (!res.ok) { let m = ''; try { m = (await res.json()).message || '' } catch {} const e = new Error(m); e.status = res.status; throw e }
+    return res.status === 204 ? null : res.json();
+  }
+  const file = async path => { const r = await req(`/contents/${path}?ref=${encodeURIComponent(br)}`); return { data: JSON.parse(b64d(r.content)), sha: r.sha } };
+  const put = (path, data, sha, message) => req(`/contents/${path}`, { method: 'PUT', body: { message, branch: br, content: b64e(JSON.stringify(data, null, 2) + '\n'), ...(sha ? { sha } : {}) } });
+  return {
+    check: () => req(''),
+    async drafts() {
+      let list; try { list = await req(`/contents/drafts?ref=${encodeURIComponent(br)}`) } catch (e) { if (e.status === 404) return []; throw e }
+      const files = list.filter(f => f.type === 'file' && f.name.endsWith('.json'));
+      const out = await Promise.all(files.map(async f => { try { const { data, sha } = await file(f.path); return { ...data, _sha: sha } } catch { return null } }));
+      return out.filter(Boolean);
+    },
+    async history() { try { return await file('data/history.json') } catch (e) { if (e.status === 404) return { data: [], sha: null }; throw e } },
+    putHistory: (list, sha, msg) => put('data/history.json', list, sha, msg),
+    saveDraft: (d, msg) => { const { _sha, ...data } = d; return put(`drafts/${encodeURIComponent(d.id)}.json`, data, _sha, msg) },
+    removeDraft: (d, msg) => req(`/contents/drafts/${encodeURIComponent(d.id)}.json`, { method: 'DELETE', body: { message: msg, sha: d._sha, branch: br } }),
+    dispatch: (wf, inputs = {}) => req(`/actions/workflows/${wf}/dispatches`, { method: 'POST', body: { ref: br, inputs } }),
+    async lastRun(wf) { const r = await req(`/actions/workflows/${wf}/runs?per_page=1&event=workflow_dispatch`); return r.workflow_runs?.[0] || null },
+  };
+}
+
+// ===== デモ（GitHubにつながず試せる） =====
+function demoApi() {
+  const ago = h => isoJst(new Date(Date.now() - h * 3600e3));
+  const vurl = 'https://www.youtube.com/watch?v=sample0001';
+  let drafts = [
+    { id: 'demo-v', created_at: ago(0.3), kind: 'video', status: 'pending', video: { title: '【地理総合】砂漠はなぜ回帰線の近くに多いの？（サンプル）', url: vurl, is_short: false },
+      candidates: [
+        `世界地図で砂漠をなぞると、北緯・南緯20〜30度あたりに帯のように並んでいるのはなぜ？答えは「空気の流れ」にあります。新しい動画で解説しました🌏 #地理総合\n\n${vurl}`,
+        `赤道で上がった空気は、どこで下りてくる？その場所こそ砂漠ができやすい場所。図で一気につながる回です。 #地理\n\n${vurl}`,
+        `共通テストで問われやすい「亜熱帯高圧帯」。砂漠の分布とセットで覚えると忘れにくくなります。 #共通テスト\n\n${vurl}`], notes: [] },
+    { id: 'demo-1', created_at: ago(2), kind: 'regular', status: 'pending',
+      candidates: [
+        '（サンプル）ある海峡で船の渋滞が起きているというニュース。地図で見ると、そこは大陸にはさまれた細い通り道＝チョークポイント。1か所が詰まると世界の物流全体に響くのはこのためです。#地理総合',
+        '（サンプル）日本海側で大雪のニュース。冬の北西季節風が日本海を渡るときに水蒸気をたっぷり吸い、山にぶつかって雪を降らせる。地図に風の向きを描くと、雪の多い地域が見えてきます。#地理',
+        'なぜ大きな都市は川の河口近くに多い？水が手に入り、船で物を運べ、平らな土地が広がるから。「水・交通・平野」の3つで都市の立地を見直すと、地図がぐっと読みやすくなります。#高校地理'],
+      notes: [{ type: 'news', source_title: 'サンプル新聞：海峡で船の渋滞' }, { type: 'news', source_title: 'サンプル放送：日本海側で大雪' }, { type: 'hiraku' }],
+      sources: [{ title: 'example.com', url: 'https://example.com/' }] },
+  ];
+  let history = [{ posted_at: ago(52), text: '県境が川の真ん中を通っていない場所があるのはなぜ？昔の川の流れに合わせて境界を決め、その後に川の流れが変わったからです。地図の「くねくね県境」は、昔の川の名残かもしれません。#地理', draft_id: 'demo-0', type: 'hiraku' }];
+  let run = null;
+  const wait = (ms = 300) => new Promise(r => setTimeout(r, ms));
+  const clone = o => JSON.parse(JSON.stringify(o));
+  return {
+    demo: true,
+    check: async () => ({}),
+    drafts: async () => { await wait(); return clone(drafts).map(d => ({ ...d, _sha: 'x' })) },
+    history: async () => { await wait(); return { data: clone(history), sha: 'x' } },
+    putHistory: async list => { await wait(); history = clone(list) },
+    saveDraft: async d => { await wait(); const { _sha, ...data } = d; drafts = drafts.filter(x => x.id !== d.id).concat([clone(data)]); return { content: { sha: 'x' } } },
+    removeDraft: async d => { await wait(); drafts = drafts.filter(x => x.id !== d.id) },
+    dispatch: async () => {
+      await wait(); const created_at = new Date().toISOString(); run = { status: 'in_progress', created_at };
+      setTimeout(() => {
+        drafts.push({ id: 'demo-' + Date.now(), created_at: isoJst(), kind: 'regular', status: 'pending', candidates: ['（デモ）新しく作られた案その1。本番ではAIがニュースを調べて地理で解説します。', '（デモ）新しく作られた案その2。', '（デモ）新しく作られた案その3。'], notes: [{ type: 'news', source_title: 'サンプル記事' }, { type: 'news', source_title: 'サンプル記事' }, { type: 'hiraku' }] });
+        run = { status: 'completed', conclusion: 'success', created_at };
+      }, 2500);
+    },
+    lastRun: async () => run,
+  };
+}
+
+// ===== 状態 =====
+let cfg = loadCfg();
+let api = null;
+const st = { tab: 'pending', drafts: [], history: [], pick: {}, edit: {}, opened: {}, loaded: false, job: null, busy: false, dirty: false, force: false };
+
+function toast(msg, err = false, ms = 3200) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, ms);
+}
+function errMsg(e) {
+  if (e.status === 401) return 'トークンが無効か期限切れです。右上の設定から入れ直してください。';
+  if (e.status === 403) return 'トークンの権限が足りません（Contents と Actions の書き込みが必要）。';
+  if (e.status === 404) return 'リポジトリかファイルが見つかりません。設定を確認してください。';
+  if (e.status === 409 || e.status === 422) return '他の場所で更新されていました。最新を読み込んだので、もう一度操作してください。';
+  return e.message || 'エラーが起きました';
+}
+const pending = () => st.drafts.filter(d => d.status !== 'posted').sort((a, b) => ((b.kind === 'video') - (a.kind === 'video')) || String(b.created_at).localeCompare(String(a.created_at)));
+
+function meter(text) {
+  const n = xlen(text), over = n > 280;
+  return `<div class="meter${over ? ' over' : ''}"><i><b style="width:${Math.min(100, n / 2.8)}%"></b></i><span>${n}/280${over ? '（長すぎます）' : ''}</span></div>` +
+    (/(^|\s)@\w/.test(text) ? '<p class="note">@メンションが入っています。</p>' : '');
+}
+
+function cardPending(d) {
+  const id = esc(d.id), sel = st.pick[d.id], isVideo = d.kind === 'video';
+  const cands = (d.candidates || []).map((c, i) => {
+    const n = (d.notes || [])[i] || {};
+    const label = !isVideo && KIND[n.type] ? `<span class="kind k-${esc(n.type)}">${KIND[n.type]}</span>` : '';
+    const src = !isVideo && n.type === 'news' && n.source_title
+      ? (safeUrl(n.source_url) ? `<a class="src" href="${esc(n.source_url)}" target="_blank" rel="noopener">出典：${esc(n.source_title)} ↗</a>` : `<span class="src">出典：${esc(n.source_title)}</span>`)
+      : '';
+    return `<div class="cw">${label}<button class="cand" data-act="pick" data-id="${id}" data-i="${i}" data-n="${i + 1}" aria-pressed="${sel === i}">${esc(c)}</button>${src}</div>`;
+  }).join('');
+  const srcs = (d.sources || []).filter(s => safeUrl(s.url));
+  const srcList = srcs.length ? `<details class="srcs"><summary>AIが参照した記事（${srcs.length}件）で事実を確認する</summary>${srcs.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)} ↗</a>`).join('')}</details>` : '';
+  const text = st.edit[d.id] ?? (sel != null ? d.candidates[sel] : '');
+  const ed = sel == null ? '<p class="hint">使う案をタップして選んでください。</p>' : `
+    <div class="ed"><label for="t-${id}">案${sel + 1}（そのまま直せます）</label>
+    <textarea id="t-${id}" data-act="type" data-id="${id}">${esc(text)}</textarea>
+    <div data-meter="${id}">${meter(text)}</div>
+    <div class="acts">
+      <a class="btn pri" data-act="xopen" data-id="${id}" data-x="${id}" href="${esc(xIntent(text))}" target="_blank" rel="noopener">Xで投稿する</a>
+      <button class="sec" data-act="copy" data-id="${id}">コピー</button>
+    </div>
+    ${st.opened[d.id] ? `<div class="acts"><button class="done" data-act="markPosted" data-id="${id}">✓ 投稿できたので「投稿済み」にする</button></div>` : '<p class="hint">「Xで投稿する」を押すと、文章が入った状態でXが開きます。開かないときは「コピー」して貼り付けてください。</p>'}
+    </div>`;
+  const v = d.video || {};
+  const head = isVideo ? `<div class="vid"><span class="kind k-video">${v.is_short ? KIND.short : KIND.video}</span><b>${esc(v.title)}</b>${safeUrl(v.url) ? `<a class="src" href="${esc(v.url)}" target="_blank" rel="noopener">動画を開く ↗</a>` : ''}</div>` : '';
+  const tag = d.kind === 'manual' ? '自分で作成' : isVideo ? '新しい動画' : 'AIの案';
+  return `<article class="card${isVideo ? ' video' : ''}"><div class="meta"><span>${esc(fmt(d.created_at))} に作成</span><span class="tag">${tag}</span></div>${head}${cands}${srcList}${ed}
+    <div class="foot">${sel != null && !st.opened[d.id] ? `<button class="lnk" data-act="markPosted" data-id="${id}">投稿済みにする</button>` : ''}<button class="lnk" data-act="reject" data-id="${id}">この下書きを却下</button></div></article>`;
+}
+
+function cardPosted(h, i) {
+  return `<article class="card"><div class="meta"><span>${esc(fmt(h.posted_at))} に投稿</span><span class="tag">${esc(KIND[h.type] || '')}</span></div>
+    <p class="body">${esc(h.text)}</p>
+    <div class="foot"><button class="lnk" data-act="copyPosted" data-i="${i}">もう一度コピー</button></div></article>`;
+}
+
+function render() {
+  if (document.activeElement?.matches('main textarea') && !st.force) { st.dirty = true; return }
+  st.force = false; st.dirty = false;
+  $('#n-pending').textContent = pending().length || '';
+  $('#next').innerHTML = (api?.demo ? '<span class="demo">デモ表示中 ・ </span>' : '') + 'AIの案は月・水・金の朝7時ごろ届きます';
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === st.tab));
+  let html = st.job ? `<div class="banner"><span class="spin"></span><span>${esc(st.job)}</span></div>` : '';
+  if (!st.loaded) { $('#list').innerHTML = html + '<div class="empty"><span class="spin" style="display:inline-block"></span></div>'; return }
+  if (st.tab === 'pending') {
+    const p = pending();
+    html += p.length ? p.map(cardPending).join('') : `<div class="empty"><strong>確認待ちはありません</strong>月・水・金の朝7時ごろにAIの案が届きます。<br>今すぐ欲しいときは「AIに新しい案」を押してください。</div>`;
+  } else {
+    const h = st.history.map((x, i) => [x, i]).reverse().slice(0, 60);
+    html += h.length ? h.map(([x, i]) => cardPosted(x, i)).join('') : `<div class="empty"><strong>まだ投稿済みはありません</strong>投稿したら「投稿済みにする」を押すと、ここに残ります。<br>AIは、ここにある投稿と被らないように案を作ります。</div>`;
+  }
+  $('#list').innerHTML = html;
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (st.dirty) render() }, 0));
+
+async function load(quiet = false) {
+  if (!api) return;
+  try {
+    const [d, h] = await Promise.all([api.drafts(), api.history()]);
+    st.drafts = d; st.history = Array.isArray(h.data) ? h.data : []; st.loaded = true;
+    for (const k of Object.keys(st.pick)) if (!d.some(x => x.id === k)) { delete st.pick[k]; delete st.edit[k]; delete st.opened[k] }
+    st.force = true; render();
+    if (!quiet) toast('最新の状態にしました', false, 1500);
+  } catch (e) { st.loaded = true; st.force = true; render(); toast(errMsg(e), true, 6000); if (e.status === 401 || e.status === 404) openSettings() }
+}
+
+async function watch(wf, label, doneMsg) {
+  const since = Date.now() - 15000;
+  st.job = label; st.force = true; render();
+  const end = Date.now() + 5 * 60e3;
+  while (Date.now() < end) {
+    await new Promise(r => setTimeout(r, api.demo ? 1000 : 8000));
+    try {
+      const r = await api.lastRun(wf);
+      if (r && new Date(r.created_at).getTime() >= since && r.status === 'completed') {
+        st.job = null; await load(true);
+        r.conclusion === 'success' ? toast(doneMsg, false, 4000) : toast('うまく作れませんでした。GitHub の Actions のログを確認してください。', true, 8000);
+        return;
+      }
+    } catch {}
+  }
+  st.job = null; st.force = true; render(); toast('時間がかかっています。少ししてから更新してください。', true, 6000);
+}
+
+async function act(fn, okMsg) {
+  if (!api) return openSettings();
+  if (st.busy) return; st.busy = true;
+  document.querySelectorAll('main button, .dock button').forEach(b => b.disabled = true);
+  try { await fn(); if (okMsg) toast(okMsg) }
+  catch (e) { toast(errMsg(e), true, 6000); if (e.status === 409 || e.status === 422) await load(true) }
+  finally { st.busy = false; document.querySelectorAll('.dock button').forEach(b => b.disabled = false); st.force = true; render() }
+}
+
+// 投稿済みにする：履歴に足してから、下書きを消す
+async function recordPosted(entry) {
+  for (let i = 0; i < 2; i++) {
+    const h = await api.history();
+    const list = Array.isArray(h.data) ? h.data : [];
+    if (entry.draft_id && list.some(x => x.draft_id === entry.draft_id)) return list;
+    list.push(entry);
+    try { await api.putHistory(list, h.sha, '投稿済みを記録'); return list }
+    catch (e) { if (i === 0 && (e.status === 409 || e.status === 422)) continue; throw e }
+  }
+}
+
+const copy = async text => { try { await navigator.clipboard.writeText(text); toast('コピーしました') } catch { toast('コピーできませんでした。文章を長押ししてコピーしてください', true) } };
+const find = id => st.drafts.find(d => d.id === id);
+const chosenText = d => (st.edit[d.id] ?? d.candidates?.[st.pick[d.id]] ?? '').trim();
+
+$('#list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'TEXTAREA') return;
+  if (b.dataset.act === 'copyPosted') return copy(st.history[+b.dataset.i]?.text || '');
+  const d = find(b.dataset.id); if (!d) return;
+  switch (b.dataset.act) {
+    case 'pick': st.pick[d.id] = +b.dataset.i; delete st.edit[d.id]; st.force = true; render(); document.getElementById('t-' + d.id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); break;
+    case 'xopen': {
+      const t = chosenText(d);
+      if (xlen(t) > 280) { e.preventDefault(); return toast('長すぎます。280以内に直してください', true) }
+      try { navigator.clipboard.writeText(t) } catch {}
+      st.opened[d.id] = true; setTimeout(() => { st.force = true; render() }, 300);
+      break;
+    }
+    case 'copy': copy(chosenText(d)); st.opened[d.id] = true; st.force = true; render(); break;
+    case 'markPosted': {
+      const t = chosenText(d); if (!t) return toast('案を選んでください', true);
+      const sel = st.pick[d.id] ?? 0;
+      const type = d.kind === 'video' ? (d.video?.is_short ? 'short' : 'video') : d.kind === 'manual' ? 'manual' : ((d.notes || [])[sel]?.type || '');
+      act(async () => {
+        st.history = await recordPosted({ posted_at: isoJst(), text: t, draft_id: d.id, type });
+        await api.removeDraft(d, `投稿済みにした下書きを片付け ${d.id}`);
+        st.drafts = st.drafts.filter(x => x !== d); delete st.pick[d.id]; delete st.edit[d.id]; delete st.opened[d.id];
+      }, '投稿済みにしました');
+      break;
+    }
+    case 'reject':
+      if (await ask('この下書きを却下しますか？', 'このカードの案はすべて消えます。', '却下する'))
+        act(async () => { await api.removeDraft(d, `アプリで却下 ${d.id}`); st.drafts = st.drafts.filter(x => x !== d) }, '却下しました');
+      break;
+  }
+});
+$('#list').addEventListener('input', e => {
+  const t = e.target; if (t.dataset.act !== 'type') return;
+  const id = t.dataset.id; st.edit[id] = t.value;
+  const m = document.querySelector(`[data-meter="${CSS.escape(id)}"]`); if (m) m.innerHTML = meter(t.value);
+  const a = document.querySelector(`[data-x="${CSS.escape(id)}"]`); if (a) a.href = xIntent(t.value);
+});
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; st.tab = b.dataset.tab; st.force = true; render(); scrollTo(0, 0) });
+
+// ===== シート =====
+const sheet = $('#sheet'), panel = $('#panel');
+function openSheet(html) { panel.innerHTML = html; sheet.hidden = false; panel.querySelector('input,textarea,button')?.focus() }
+function closeSheet() { sheet.hidden = true; panel.innerHTML = '' }
+sheet.addEventListener('click', e => { if (e.target === sheet && api) closeSheet() });
+function ask(title, msg, ok) {
+  return new Promise(res => {
+    openSheet(`<h2>${esc(title)}</h2><p>${esc(msg)}</p><div class="acts"><button class="pri" id="ok">${esc(ok)}</button><button class="sec" id="ng">やめる</button></div>`);
+    $('#ok').onclick = () => { closeSheet(); res(true) };
+    $('#ng').onclick = () => { closeSheet(); res(false) };
+  });
+}
+
+function openSettings() {
+  const c = (cfg && !cfg.demo) ? cfg : {};
+  openSheet(`<h2>GitHub との接続</h2>
+    <p>下書きが保存されている GitHub リポジトリにつなぎます。入力内容はこのスマホの中だけに保存されます。</p>
+    <label class="field"><span>ユーザー名（owner）</span><input id="s-owner" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(c.owner)}" placeholder="例: yamada-taro"></label>
+    <label class="field"><span>リポジトリ名</span><input id="s-repo" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(c.repo || 'x-autopost')}"></label>
+    <label class="field"><span>ブランチ</span><input id="s-branch" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(c.branch || 'main')}"></label>
+    <label class="field"><span>アクセストークン</span><input id="s-token" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(c.token)}" placeholder="github_pat_…"><small>Fine-grained token。対象はこのリポジトリだけ、権限は Contents と Actions を「Read and write」に。<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">トークンを作る ↗</a></small></label>
+    <div class="acts"><button class="pri" id="s-save">接続して保存</button>${api ? '<button class="sec" id="s-close">閉じる</button>' : ''}</div>
+    <div class="foot">${cfg && !cfg.demo ? '<button class="lnk" id="s-forget">このスマホから設定を消す</button>' : ''}<button class="lnk" id="s-demo">デモで試す</button></div>`);
+  $('#s-save').onclick = async () => {
+    const n = { owner: $('#s-owner').value.trim(), repo: $('#s-repo').value.trim(), branch: $('#s-branch').value.trim() || 'main', token: $('#s-token').value.trim() };
+    if (!n.owner || !n.repo || !n.token) return toast('ユーザー名・リポジトリ名・トークンを入れてください', true);
+    const b = $('#s-save'); b.disabled = true; b.textContent = '確認中…';
+    try { const a = gh(n); await a.check(); cfg = n; saveCfg(n); api = a; closeSheet(); st.loaded = false; render(); load(true); toast('接続できました') }
+    catch (e) { b.disabled = false; b.textContent = '接続して保存'; toast(errMsg(e), true, 6000) }
+  };
+  $('#s-close') && ($('#s-close').onclick = closeSheet);
+  $('#s-forget') && ($('#s-forget').onclick = () => { try { localStorage.removeItem(KEY) } catch {} cfg = null; api = null; st.drafts = []; st.history = []; closeSheet(); st.force = true; render(); openSettings() });
+  $('#s-demo').onclick = () => { api = demoApi(); cfg = { demo: true }; closeSheet(); st.loaded = false; render(); load(true) };
+}
+
+$('#write').onclick = () => {
+  if (!api) return openSettings();
+  openSheet(`<h2>自分で書く</h2><textarea id="w-text" aria-label="投稿する文章" placeholder="投稿したい文章"></textarea><div id="w-meter">${meter('')}</div>
+    <div class="acts"><a class="btn pri" id="w-x" href="${esc(xIntent(''))}" target="_blank" rel="noopener">Xで投稿する</a><button class="sec" id="w-save">確認待ちに保存</button></div>
+    <div class="foot"><button class="lnk" id="w-posted">投稿済みとして記録</button><button class="lnk" id="w-close">閉じる</button></div>`);
+  const ta = $('#w-text');
+  ta.oninput = () => { $('#w-meter').innerHTML = meter(ta.value); $('#w-x').href = xIntent(ta.value) };
+  $('#w-x').onclick = () => { try { navigator.clipboard.writeText(ta.value) } catch {} };
+  $('#w-save').onclick = () => {
+    const text = ta.value.trim(); if (!text) return toast('文章を入れてください', true);
+    const d = { id: 'manual-' + idJst(), created_at: isoJst(), kind: 'manual', status: 'pending', candidates: [text], notes: [{ type: 'manual' }] };
+    closeSheet(); act(async () => { const r = await api.saveDraft(d, 'アプリで手書きの下書きを保存'); d._sha = r?.content?.sha; st.drafts.push(d) }, '保存しました');
+  };
+  $('#w-posted').onclick = () => {
+    const text = ta.value.trim(); if (!text) return toast('文章を入れてください', true);
+    closeSheet(); act(async () => { st.history = await recordPosted({ posted_at: isoJst(), text, draft_id: 'manual-' + idJst(), type: 'manual' }); st.tab = 'posted' }, '投稿済みとして記録しました');
+  };
+  $('#w-close').onclick = closeSheet;
+};
+
+$('#gen').onclick = () => {
+  if (!api) return openSettings();
+  if (st.job) return toast('いま作成中です。終わるまでお待ちください');
+  act(async () => { await api.dispatch('generate.yml'); st.tab = 'pending'; watch('generate.yml', 'AIが新しい案を作っています…（1〜2分）', '新しい案が届きました') });
+};
+$('#reload').onclick = () => api ? load() : openSettings();
+$('#gear').onclick = openSettings;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && api && !st.busy && !st.job) load(true) });
+
+// ===== 起動 =====
+// Claude 上のプレビューでは GitHub に接続できないため、デモで開く
+const PREVIEW = /claude/i.test(location.hostname);
+if (PREVIEW) { api = demoApi(); cfg = { demo: true }; render(); load(true) }
+else if (cfg && cfg.token) { api = gh(cfg); render(); load(true) }
+else { st.loaded = true; render(); openSettings() }
+}
+</script>
+</body>
+</html>
