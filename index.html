@@ -66,7 +66,8 @@ main{padding:16px 0 calc(120px + env(safe-area-inset-bottom))}
 .cand[aria-pressed=true]{border-color:var(--ink)}
 .cand[aria-pressed=true]::before{background:var(--acc);color:#fff;content:"✓"}
 .kind{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:1px 10px;margin:0 0 6px}
-.k-news{background:#ffe0ec;color:#8a0f3d}.k-hiraku{background:#d6f0e3;color:#0b5a37}.k-video{background:var(--top);color:#fff}.k-manual{background:var(--bg)}
+.k-news{background:#ffe0ec;color:#8a0f3d}.k-hiraku{background:#d6f0e3;color:#0b5a37}.k-video{background:var(--top);color:#fff}.k-manual{background:var(--bg)}.k-request{background:#fff1c7;color:#6b4a00}
+.req{background:var(--bg);border-radius:12px;padding:8px 12px;margin:0 0 12px;font-size:14px}.req b{display:block;font-size:12px;color:var(--sub)}
 .src{display:inline-block;font-size:13px;color:var(--sub);padding:4px 2px;overflow-wrap:anywhere}
 .srcs{font-size:13px;color:var(--sub);margin:0 0 10px}.srcs summary{cursor:pointer;min-height:40px;display:flex;align-items:center}.srcs a{display:block;color:var(--ink);padding:6px 0;overflow-wrap:anywhere}.field small{display:block;color:var(--sub);font-size:13px;margin-top:4px}
 .vid{margin-bottom:12px}.vid b{display:block;font-size:17px;line-height:1.45;margin-bottom:2px}
@@ -101,6 +102,8 @@ textarea{width:100%;min-height:150px;font-size:16px;line-height:1.65;padding:12p
 .dock button{flex:1;min-height:52px;border-radius:16px;font-weight:700;box-shadow:0 4px 14px rgb(6 34 46 / .18)}
 .dock .ai{background:var(--top);color:#fff}
 .dock .me{background:var(--card)}
+.dock .rq{background:var(--acc);color:#fff}
+.dock button{padding:0 8px;font-size:15px}
 .sheet{position:fixed;inset:0;z-index:20;background:rgb(3 18 25 / .55);display:flex;align-items:flex-end;justify-content:center}
 .sheet[hidden]{display:none}
 .panel{background:var(--card);width:100%;max-width:640px;max-height:92dvh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
@@ -118,7 +121,8 @@ textarea{width:100%;min-height:150px;font-size:16px;line-height:1.65;padding:12p
 .toast[hidden]{display:none}
 </style>
 <nav class="dock"><div class="wrap">
-  <button class="ai" id="gen">＋ AIに新しい案</button>
+  <button class="ai" id="gen">＋ AIの案</button>
+  <button class="rq" id="ask">🔍 調べて作る</button>
   <button class="me" id="write">自分で書く</button>
 </div></nav>
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
@@ -141,7 +145,7 @@ const pad = n => String(n).padStart(2, '0');
 const isoJst = (d = new Date()) => { const j = jst(d); return `${j.y}-${pad(j.mo)}-${pad(j.d)}T${pad(j.h)}:${pad(j.mi)}:${pad(j.s)}+09:00` };
 const idJst = (d = new Date()) => { const j = jst(d); return `${j.y}${pad(j.mo)}${pad(j.d)}-${pad(j.h)}${pad(j.mi)}${pad(j.s)}` };
 const fmt = iso => { if (!iso) return ''; const j = jst(new Date(iso)); return `${j.mo}/${j.d}(${WD[j.wd]}) ${j.h}:${pad(j.mi)}` };
-const KIND = { news: 'ニュース解説', hiraku: '地理を紐解く', video: '動画の宣伝', short: 'ショートの宣伝', manual: '自分で作成' };
+const KIND = { news: 'ニュース解説', hiraku: '地理を紐解く', video: '動画の宣伝', short: 'ショートの宣伝', manual: '自分で作成', request: 'リクエスト' };
 
 // ===== 設定（このスマホの中だけに保存） =====
 const KEY = 'x-review-config-v1';
@@ -209,10 +213,11 @@ function demoApi() {
     putHistory: async list => { await wait(); history = clone(list) },
     saveDraft: async d => { await wait(); const { _sha, ...data } = d; drafts = drafts.filter(x => x.id !== d.id).concat([clone(data)]); return { content: { sha: 'x' } } },
     removeDraft: async d => { await wait(); drafts = drafts.filter(x => x.id !== d.id) },
-    dispatch: async () => {
+    dispatch: async (wf, inputs = {}) => {
       await wait(); const created_at = new Date().toISOString(); run = { status: 'in_progress', created_at };
       setTimeout(() => {
-        drafts.push({ id: 'demo-' + Date.now(), created_at: isoJst(), kind: 'regular', status: 'pending', candidates: ['（デモ）新しく作られた案その1。本番ではAIがニュースを調べて地理で解説します。', '（デモ）新しく作られた案その2。', '（デモ）新しく作られた案その3。'], notes: [{ type: 'news', source_title: 'サンプル記事' }, { type: 'news', source_title: 'サンプル記事' }, { type: 'hiraku' }] });
+        if (wf === 'request.yml') drafts.push({ id: 'demo-r' + Date.now(), created_at: isoJst(), kind: 'request', request: inputs.request, status: 'pending', candidates: ['（デモ）リクエストに沿って、関連ニュースの見出しから作った案。', 'くもやん「（デモ）これってなんで？」\nくもみ「（デモ）ポイント！地理で考えるとわかるよ」', '（デモ）地理の知識で作った案その3。'], notes: [{ type: 'news', source_title: 'サンプル新聞：関連ニュース', source_url: 'https://example.com/' }, { type: 'request' }, { type: 'request' }] });
+        else drafts.push({ id: 'demo-' + Date.now(), created_at: isoJst(), kind: 'regular', status: 'pending', candidates: ['（デモ）新しく作られた案その1。本番ではAIがニュースを調べて地理で解説します。', '（デモ）新しく作られた案その2。', '（デモ）新しく作られた案その3。'], notes: [{ type: 'news', source_title: 'サンプル記事' }, { type: 'news', source_title: 'サンプル記事' }, { type: 'hiraku' }] });
         run = { status: 'completed', conclusion: 'success', created_at };
       }, 2500);
     },
@@ -269,8 +274,9 @@ function cardPending(d) {
     </div>`;
   const v = d.video || {};
   const head = isVideo ? `<div class="vid"><span class="kind k-video">${v.is_short ? KIND.short : KIND.video}</span><b>${esc(v.title)}</b>${safeUrl(v.url) ? `<a class="src" href="${esc(v.url)}" target="_blank" rel="noopener">動画を開く ↗</a>` : ''}</div>` : '';
-  const tag = d.kind === 'manual' ? '自分で作成' : isVideo ? '新しい動画' : 'AIの案';
-  return `<article class="card${isVideo ? ' video' : ''}"><div class="meta"><span>${esc(fmt(d.created_at))} に作成</span><span class="tag">${tag}</span></div>${head}${cands}${srcList}${ed}
+  const tag = d.kind === 'manual' ? '自分で作成' : isVideo ? '新しい動画' : d.kind === 'request' ? 'リクエストから' : 'AIの案';
+  const reqBox = d.kind === 'request' && d.request ? `<div class="req"><b>リクエスト</b>${esc(d.request)}</div>` : '';
+  return `<article class="card${isVideo ? ' video' : ''}"><div class="meta"><span>${esc(fmt(d.created_at))} に作成</span><span class="tag">${tag}</span></div>${head}${reqBox}${cands}${srcList}${ed}
     <div class="foot">${sel != null && !st.opened[d.id] ? `<button class="lnk" data-act="markPosted" data-id="${id}">投稿済みにする</button>` : ''}<button class="lnk" data-act="reject" data-id="${id}">この下書きを却下</button></div></article>`;
 }
 
@@ -451,6 +457,22 @@ $('#gen').onclick = () => {
   if (!api) return openSettings();
   if (st.job) return toast('いま作成中です。終わるまでお待ちください');
   act(async () => { await api.dispatch('generate.yml'); st.tab = 'pending'; watch('generate.yml', 'AIが新しい案を作っています…（1〜2分）', '新しい案が届きました') });
+};
+$('#ask').onclick = () => {
+  if (!api) return openSettings();
+  openSheet(`<h2>調べて作る</h2>
+    <p>どんな内容の投稿にしたいか書いてください。AIが関連ニュースを探して、3案作ります（1〜2分）。</p>
+    <textarea id="q-text" maxlength="300" aria-label="どんな投稿にしたいか" placeholder="例：最近の大雪を、季節風と日本海の関係で解説して"></textarea>
+    <p class="hint">例：「スエズ運河のニュースをチョークポイントで」「共通テストに出る気候グラフの読み方」「次の動画（時差計算）の予告っぽく」</p>
+    <div class="acts"><button class="pri" id="q-go">3案つくる</button><button class="sec" id="q-close">やめる</button></div>`);
+  $('#q-close').onclick = closeSheet;
+  $('#q-go').onclick = () => {
+    const q = $('#q-text').value.trim();
+    if (!q) return toast('どんな投稿にしたいか書いてください', true);
+    if (st.job) return toast('いま作成中です。終わるまでお待ちください');
+    closeSheet();
+    act(async () => { await api.dispatch('request.yml', { request: q }); st.tab = 'pending'; watch('request.yml', 'AIが調べて案を作っています…（1〜2分）', 'リクエストの案が届きました') });
+  };
 };
 $('#reload').onclick = () => api ? load() : openSettings();
 $('#gear').onclick = openSettings;
